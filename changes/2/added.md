@@ -1,0 +1,1 @@
+- Design frames can be presented from the right sidebar without creating a deck, including when a child layer is selected.

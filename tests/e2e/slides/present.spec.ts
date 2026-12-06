@@ -23,6 +23,46 @@ async function where() {
   return status && { index: status.index, played: status.played }
 }
 
+/** A design with frames A and B and a child of B, with B selected. */
+function createDesignFrames() {
+  return editor.page.evaluate(() => {
+    const store = window.openPencil?.getStore?.()
+    if (!store) throw new Error('OpenPencil store not initialized')
+    const pageId = store.state.currentPageId
+    const frame = (name: string, x: number, color: { r: number; g: number; b: number }) =>
+      store.graph.createNode('FRAME', pageId, {
+        name,
+        x,
+        y: 0,
+        width: 720,
+        height: 450,
+        fills: [{ type: 'SOLID', color: { ...color, a: 1 }, opacity: 1, visible: true }]
+      }).id
+    const a = frame('A', 0, { r: 0.85, g: 0.9, b: 1 })
+    const b = frame('B', 800, { r: 1, g: 0.85, b: 0.7 })
+    const child = store.graph.createNode('RECTANGLE', b, {
+      name: 'Child',
+      x: 40,
+      y: 40,
+      width: 120,
+      height: 120
+    }).id
+    store.select([b])
+    return { a, b, child }
+  })
+}
+
+/** Takes design frames back out and clears the selection. */
+function deleteDesignFrames(ids: string[]) {
+  return editor.page.evaluate((ids) => {
+    const store = window.openPencil?.getStore?.()
+    if (!store) throw new Error('OpenPencil store not initialized')
+    for (const id of ids) store.graph.deleteNode(id)
+    store.select([])
+    store.requestRender()
+  }, ids)
+}
+
 test('a deck plays its steps and slides from the keyboard, goes back, and ends on Escape', async () => {
   const [first] = await deck.open([3])
   await deck.addAnimatedBox(first)
@@ -153,9 +193,43 @@ test('the Animate tab sets the transition of the slide on the stage', async () =
   await editor.page.getByTestId('properties-tab-design').click()
 })
 
-test('a design has no Present button; only decks present', async () => {
+test('a design presents the selected frame without a deck', async () => {
+  const { a, b } = await createDesignFrames()
+  try {
+    const present = editor.page.getByTestId('slides-present')
+    await expect(present).toBeVisible()
+    await expect(present).toHaveAttribute('aria-label', 'Present')
+    await present.click()
+    await expect(editor.page.getByTestId('slides-presentation')).toBeVisible()
+    await expect.poll(() => deck.presentation()).toEqual({ index: 0, played: 0, slideIds: [b] })
+    await editor.page.keyboard.press('Escape')
+    await expect(editor.page.getByTestId('slides-presentation')).toBeHidden()
+  } finally {
+    await deck.stopPresenting()
+    await deleteDesignFrames([a, b])
+  }
+})
+
+test('a design presents the frame holding the selected child', async () => {
+  const { a, b, child } = await createDesignFrames()
+  try {
+    await deck.select([child])
+    await editor.page.getByTestId('slides-present').click()
+    await expect(editor.page.getByTestId('slides-presentation')).toBeVisible()
+    await expect.poll(() => deck.presentation()).toEqual({ index: 0, played: 0, slideIds: [b] })
+    await editor.page.keyboard.press('Escape')
+    await expect(editor.page.getByTestId('slides-presentation')).toBeHidden()
+  } finally {
+    await deck.stopPresenting()
+    await deleteDesignFrames([a, b])
+  }
+})
+
+test('a design shows a direct Present button', async () => {
   await expect(editor.page.getByTestId('editor-start-preview')).toBeVisible()
-  await expect(editor.page.getByTestId('slides-present')).toHaveCount(0)
+  const present = editor.page.getByTestId('slides-present')
+  await expect(present).toBeVisible()
+  await expect(present).toHaveAttribute('aria-label', 'Present')
 })
 
 test("a live control's layers play the slide's timeline at the moment the deck draws", async () => {

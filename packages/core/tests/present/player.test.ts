@@ -1,7 +1,12 @@
 import { describe, expect, test } from 'bun:test'
 
 import { createDocumentGraph } from '@open-pencil/core'
-import { createSlidePlayer, presentedFrames, timelinePosition } from '@open-pencil/core/present'
+import {
+  createSlidePlayer,
+  presentableFrames,
+  presentedFrames,
+  timelinePosition
+} from '@open-pencil/core/present'
 import type { SceneGraph } from '@open-pencil/scene-graph'
 import type { MotionTimeline } from '@open-pencil/scene-graph/motion'
 import {
@@ -199,6 +204,68 @@ describe("presenting a design's frames", () => {
     graph.createNode('RECTANGLE', pageId, { name: 'Loose' })
     expect(presentedFrames(graph, pageId)).toEqual([left, right, below])
     expect(presentedFrames(graph, pageId, [below, right])).toEqual([right, below])
+  })
+})
+
+describe('resolving a design selection to presentable frames', () => {
+  function design() {
+    const graph = createDocumentGraph('design', 'light')
+    const pageId = graph.getPages()[0].id
+    const frame = (name: string, x: number) =>
+      graph.createNode('FRAME', pageId, { name, x, y: 0, width: 100, height: 100 })
+    const first = frame('First', 0)
+    const second = frame('Second', 300)
+    const child = graph.createNode('RECTANGLE', first.id, { name: 'Child' })
+    const otherChild = graph.createNode('RECTANGLE', first.id, { name: 'Other child' })
+    const loose = graph.createNode('RECTANGLE', pageId, { name: 'Loose' })
+    return { graph, pageId, first, second, child, otherChild, loose }
+  }
+
+  test('a child resolves to its top-level frame', () => {
+    const { graph, pageId, first, child } = design()
+    expect(presentableFrames(graph, pageId, [child.id])).toEqual([first.id])
+  })
+
+  test('two children of the same frame dedupe', () => {
+    const { graph, pageId, first, child, otherChild } = design()
+    expect(presentableFrames(graph, pageId, [child.id, otherChild.id])).toEqual([first.id])
+  })
+
+  test('selection order is preserved', () => {
+    const { graph, pageId, first, second, child } = design()
+    expect(presentableFrames(graph, pageId, [second.id, first.id])).toEqual([second.id, first.id])
+    expect(presentableFrames(graph, pageId, [child.id, second.id])).toEqual([first.id, second.id])
+  })
+
+  test('an invisible ancestor is skipped', () => {
+    const { graph, pageId, first, child } = design()
+    graph.updateNode(first.id, { visible: false })
+    expect(presentableFrames(graph, pageId, [child.id])).toEqual([])
+  })
+
+  test('non-frame nodes are ignored', () => {
+    const { graph, pageId, first, child, loose } = design()
+    expect(presentableFrames(graph, pageId, [loose.id])).toEqual([])
+    expect(presentableFrames(graph, pageId, [loose.id, child.id])).toEqual([first.id])
+  })
+
+  test('an empty selection returns []', () => {
+    const { graph, pageId } = design()
+    expect(presentableFrames(graph, pageId, [])).toEqual([])
+  })
+
+  test('frames, components, component sets, instances and slides all present', () => {
+    const { graph, pageId } = design()
+    const node = (type: 'FRAME' | 'COMPONENT' | 'COMPONENT_SET' | 'INSTANCE' | 'SLIDE') =>
+      graph.createNode(type, pageId, { name: type, width: 100, height: 100 }).id
+    const ids = [
+      node('FRAME'),
+      node('COMPONENT'),
+      node('COMPONENT_SET'),
+      node('INSTANCE'),
+      node('SLIDE')
+    ]
+    expect(presentableFrames(graph, pageId, ids)).toEqual(ids)
   })
 })
 

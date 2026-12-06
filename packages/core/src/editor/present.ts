@@ -5,6 +5,7 @@ import { nextFrame } from '#core/editor/next-frame'
 import type { EditorContext } from '#core/editor/types'
 import {
   createSlidePlayer,
+  presentableFrames,
   presentedFrames,
   type PlayerScene,
   type SlidePlayer
@@ -113,11 +114,15 @@ export function createPresentActions(ctx: EditorContext) {
   }
 
   /**
-   * Presents a design's frames as slides, without making it a deck: the selected ones at the top
-   * of the page, or all of them, top to bottom and left to right. False when there are none.
+   * Presents a design's frames as slides, without making it a deck: the frames holding the
+   * selected layers, or all top-level frames when nothing is selected. False when there are none.
    */
   function presentFrames(ids: Iterable<string> = ctx.state.selectedIds): boolean {
-    const frames = presentedFrames(ctx.graph, ctx.state.currentPageId, ids)
+    const chosen = [...ids]
+    const frames =
+      chosen.length === 0
+        ? presentedFrames(ctx.graph, ctx.state.currentPageId)
+        : presentableFrames(ctx.graph, ctx.state.currentPageId, chosen)
     if (frames.length === 0) return false
     begin(frames, frames[0])
     return true

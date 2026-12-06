@@ -126,6 +126,8 @@ export interface EditorProfile {
   rulers: boolean
   /** Whether the document is a deck, worked on slide by slide from a filmstrip in place of pages. */
   filmstrip: boolean
+  /** Whether a design's frames can be presented as slides without making it a deck. */
+  presentFrames: boolean
   /** Whether the canvas offers a minimap of the page; a deck moves slide by slide instead. */
   minimap: boolean
   /**

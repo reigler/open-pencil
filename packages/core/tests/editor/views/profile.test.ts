@@ -34,6 +34,7 @@ describe('canvas view profiles', () => {
       lint: true,
       rulers: true,
       filmstrip: false,
+      presentFrames: true,
       minimap: true,
       panelsOpen: true
     })
@@ -66,6 +67,7 @@ describe('canvas view profiles', () => {
       lint: true,
       rulers: true,
       filmstrip: false,
+      presentFrames: true,
       minimap: true,
       panelsOpen: true
     })
@@ -152,9 +154,10 @@ describe('document kinds', () => {
     ])
     expect([profile.toolKeys, profile.snapGrid]).toEqual([BOARD_TOOL_SHORTCUTS, 16])
     // FigJam draws its dots every 16 units and has no pixel grid.
-    const { dotGrid, pixelGrid, framesOpen, lint, rulers, panelsOpen } = profile
-    expect([dotGrid, pixelGrid, framesOpen, lint, rulers, panelsOpen]).toEqual([
+    const { dotGrid, pixelGrid, framesOpen, lint, rulers, panelsOpen, presentFrames } = profile
+    expect([dotGrid, pixelGrid, framesOpen, lint, rulers, panelsOpen, presentFrames]).toEqual([
       16,
+      false,
       false,
       false,
       false,
@@ -168,8 +171,8 @@ describe('document kinds', () => {
   test('a deck moves slide by slide from its filmstrip, without a minimap', () => {
     const editor = createEditor()
     editor.setDocumentKind('slides')
-    const { filmstrip, minimap } = resolveEditorProfile(editor.state)
-    expect([filmstrip, minimap]).toEqual([true, false])
+    const { filmstrip, minimap, presentFrames } = resolveEditorProfile(editor.state)
+    expect([filmstrip, minimap, presentFrames]).toEqual([true, false, false])
   })
 
   test('becoming a board drops a design tool, and refuses picking one', () => {
