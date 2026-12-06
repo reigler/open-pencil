@@ -7,9 +7,10 @@ export interface ScrollTarget {
 }
 
 /**
- * What a presented frame scrolls horizontally: its widest direct child, when the frame clips and
- * that child reaches past its right edge. Only direct children are inspected; a negative child x
- * is not scrolled in v1 and makes the frame un-scrollable.
+ * What a presented frame scrolls horizontally: its widest visible direct child, when the frame
+ * clips and that child reaches past its right edge. Only direct children are inspected, and the
+ * range is in slide pixels, so the viewport's size does not change it. A negative child x is not
+ * scrolled in v1 and makes the frame un-scrollable.
  */
 export function resolveScrollTarget(graph: SceneGraph, frameId: string): ScrollTarget | null {
   const frame = graph.getNode(frameId)
@@ -17,6 +18,7 @@ export function resolveScrollTarget(graph: SceneGraph, frameId: string): ScrollT
   let right = frame.width
   let target: { id: string } | null = null
   for (const child of graph.getChildren(frameId)) {
+    if (!child.visible) continue
     if (child.x < 0) return null
     const childRight = child.x + child.width
     if (childRight > right) {

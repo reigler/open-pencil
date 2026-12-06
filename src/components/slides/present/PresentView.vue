@@ -61,9 +61,14 @@ const islands = computed(() => {
   const slideId = current?.slideIds[current.index]
   if (!current || current.moving || !slideId) return []
   const off = faded.value
+  const target = scrollTarget.value
   return slideIslandRoots(store.graph, slideId).flatMap((id) => {
     const node = store.graph.getNode(id)
-    return node && !off.has(id) ? [{ id, x: node.x, y: node.y }] : []
+    if (!node || off.has(id)) return []
+    // Island roots are the slide's direct children, so the only one inside the target is the
+    // target itself; its whole layer moves with the scrolled row, controls included.
+    const x = node.x - (target?.id === id ? scrollX.value : 0)
+    return [{ id, x, y: node.y }]
   })
 })
 const islandIds = computed(() => new Set(islands.value.map((island) => island.id)))

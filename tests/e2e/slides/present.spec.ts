@@ -334,6 +334,130 @@ test('arrow keys change slides and reset the scroll position', async () => {
   }
 })
 
+test('resizing the viewport keeps the slide-relative scroll position', async () => {
+  const { frame, second } = await createScrollDesign()
+  const fullscreen = await editor.page.evaluateHandle(() => HTMLElement.prototype.requestFullscreen)
+  await editor.page.evaluate(() => {
+    HTMLElement.prototype.requestFullscreen = () =>
+      Promise.reject(new Error('fullscreen is disabled for this resize test'))
+  })
+  try {
+    await deck.select([frame])
+    await editor.page.getByTestId('slides-present').click()
+    const root = editor.page.getByTestId('slides-presentation')
+    await expect(root).toBeVisible()
+    await editor.page.mouse.move(640, 400)
+    await editor.page.mouse.wheel(0, 640)
+    await expect
+      .poll(async () => Number(await root.getAttribute('data-scroll-x')))
+      .toBeGreaterThan(0)
+    const scrolled = Number(await root.getAttribute('data-scroll-x'))
+
+    await editor.page.setViewportSize({ width: 1000, height: 800 })
+    await expect(root).toHaveAttribute('data-scroll-x', String(scrolled))
+    await expect(root).toHaveAttribute('data-scroll-max', '2880')
+    await editor.page.setViewportSize({ width: 1280, height: 800 })
+    await expect(root).toHaveAttribute('data-scroll-x', String(scrolled))
+    await editor.page.keyboard.press('Escape')
+    await expect(root).toBeHidden()
+  } finally {
+    await deck.stopPresenting()
+    await deleteDesignFrames([frame, second])
+    await editor.page.setViewportSize({ width: 1280, height: 800 })
+    await fullscreen.evaluate((restore) => {
+      HTMLElement.prototype.requestFullscreen = restore
+    })
+    await fullscreen.dispose()
+  }
+})
+
+test('a control inside a scrolling row moves with it and keeps its wheel', async () => {
+  const { frame, row, second } = await createScrollDesign()
+  const ids = await createSwitch(editor.page, { nested: true })
+  await setSwitchBehaviour(editor.page, ids.setId)
+  await deck.placeOnSlide(ids.islandId, row, 500, 300)
+  try {
+    await editor.page.setViewportSize({ width: 1000, height: 800 })
+    await deck.select([frame])
+    await editor.page.getByTestId('slides-present').click()
+    const root = editor.page.getByTestId('slides-presentation')
+    await expect(root).toBeVisible()
+    const control = island(editor.page, row).getByRole('switch')
+    await expect(control).toBeVisible()
+    const before = await control.boundingBox()
+    if (!before) throw new Error('Expected the control to have a box')
+
+    // The letterbox above the slide is outside the live row, so the wheel reaches the presenter.
+    await editor.page.mouse.move(500, 40)
+    await editor.page.mouse.wheel(0, 200)
+    await expect
+      .poll(async () => Number(await root.getAttribute('data-scroll-x')))
+      .toBeGreaterThan(0)
+    const scrolled = Number(await root.getAttribute('data-scroll-x'))
+    const after = await control.boundingBox()
+    if (!after) throw new Error('Expected the control to still have a box')
+    expect(after.x).toBeLessThan(before.x)
+    expect(before.x - after.x).toBeCloseTo(scrolled * Math.min(1000 / 1440, 800 / 900), 0)
+
+    // The wheel over the live control belongs to the control, not the presenter.
+    const held = await root.getAttribute('data-scroll-x')
+    await editor.page.mouse.move(after.x + after.width / 2, after.y + after.height / 2)
+    await editor.page.mouse.wheel(0, 500)
+    await expect(root).toHaveAttribute('data-scroll-x', held ?? '0')
+    await editor.page.keyboard.press('Escape')
+    await expect(root).toBeHidden()
+  } finally {
+    await deck.stopPresenting()
+    await deleteDesignFrames([frame, second, ids.setId])
+    await editor.page.setViewportSize({ width: 1280, height: 800 })
+  }
+})
+
+test('a new presentation starts at scroll zero', async () => {
+  const { frame, second } = await createScrollDesign()
+  try {
+    await deck.select([frame])
+    const present = editor.page.getByTestId('slides-present')
+    await present.click()
+    const root = editor.page.getByTestId('slides-presentation')
+    await expect(root).toBeVisible()
+    await editor.page.mouse.move(640, 400)
+    await editor.page.mouse.wheel(0, 500)
+    await expect
+      .poll(async () => Number(await root.getAttribute('data-scroll-x')))
+      .toBeGreaterThan(0)
+    await editor.page.keyboard.press('Escape')
+    await expect(root).toBeHidden()
+
+    await present.click()
+    await expect(root).toBeVisible()
+    await expect(root).toHaveAttribute('data-scroll-x', '0')
+    await editor.page.keyboard.press('Escape')
+    await expect(root).toBeHidden()
+  } finally {
+    await deck.stopPresenting()
+    await deleteDesignFrames([frame, second])
+  }
+})
+
+test('clicking the presenter still advances slides', async () => {
+  const { frame, second } = await createScrollDesign()
+  try {
+    await deck.select([frame, second])
+    await editor.page.getByTestId('slides-present').click()
+    const root = editor.page.getByTestId('slides-presentation')
+    await expect(root).toBeVisible()
+    await editor.page.mouse.click(640, 400)
+    await expect.poll(async () => (await deck.presentation())?.index).toBe(1)
+    await expect(root).toHaveAttribute('data-scroll-x', '0')
+    await editor.page.keyboard.press('Escape')
+    await expect(root).toBeHidden()
+  } finally {
+    await deck.stopPresenting()
+    await deleteDesignFrames([frame, second])
+  }
+})
+
 test('a design shows a direct Present button', async () => {
   await expect(editor.page.getByTestId('editor-start-preview')).toBeVisible()
   const present = editor.page.getByTestId('slides-present')

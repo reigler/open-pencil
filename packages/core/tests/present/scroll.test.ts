@@ -54,6 +54,24 @@ describe('resolving a scroll target', () => {
     graph.createNode('RECTANGLE', frame.id, { x: -1, width: 500, height: 100 })
     expect(resolveScrollTarget(graph, frame.id)).toBeNull()
   })
+
+  test('an invisible child is skipped', () => {
+    const { graph, frame } = design()
+    const hidden = graph.createNode('RECTANGLE', frame.id, {
+      x: 0,
+      width: 500,
+      height: 100,
+      visible: false
+    })
+    const visible = graph.createNode('RECTANGLE', frame.id, {
+      x: 0,
+      width: 150,
+      height: 100
+    })
+    expect(resolveScrollTarget(graph, frame.id)).toEqual({ id: visible.id, max: 50 })
+    graph.updateNode(hidden.id, { visible: true })
+    expect(resolveScrollTarget(graph, frame.id)).toEqual({ id: hidden.id, max: 400 })
+  })
 })
 
 describe('clamping a scroll position', () => {
