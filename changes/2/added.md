@@ -1,1 +1,2 @@
 - Design frames can be presented from the right sidebar without creating a deck, including when a child layer is selected.
+- A presented design frame with clipped, wider content scrolls horizontally with the wheel or trackpad and stops at both content edges.

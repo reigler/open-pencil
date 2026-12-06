@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { useElementSize, useEventListener, useFullscreen } from '@vueuse/core'
 import { noop } from 'es-toolkit/function'
-import { computed, onDeactivated, onMounted, onUnmounted, useTemplateRef, watch } from 'vue'
+import { computed, onDeactivated, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 
 import { slideIslandRoots, type CanvasView, type EditorState } from '@open-pencil/core'
-import { placeSlide } from '@open-pencil/core/present'
+import { clampScroll, placeSlide, resolveScrollTarget, wheelDelta } from '@open-pencil/core/present'
 import { SlideIslands } from '@open-pencil/vue/canvas'
 import { useCanvas } from '@open-pencil/vue/canvas/surface'
 import { useMessages } from '@open-pencil/vue/i18n'
@@ -24,6 +24,19 @@ const canvasRef = useTemplateRef<HTMLCanvasElement>('canvas')
 
 const status = computed(() => store.state.presentation)
 const { width, height } = useElementSize(root)
+
+/** How far the presented frame's overflowing direct child is scrolled to the left. */
+const scrollX = ref(0)
+const scrollTarget = computed(() => {
+  const current = status.value
+  const slideId = current?.slideIds[current.index]
+  return slideId ? resolveScrollTarget(store.graph, slideId) : null
+})
+
+// A new slide or presentation starts at its left edge, and stopping clears the position too.
+watch([() => status.value?.id, () => status.value?.index, () => status.value?.slideIds], () => {
+  scrollX.value = 0
+})
 
 /**
  * Layers the build keeps off the slide for now, those it has not brought on and those it took
@@ -64,7 +77,20 @@ const placement = computed(() => {
 
 const view: CanvasView = {
   id: 'present',
-  scene: () => ({ ...store.presentationScene(), islands: islandIds.value })
+  scene: () => {
+    const scene = store.presentationScene()
+    const target = scrollTarget.value
+    if (!target) return { ...scene, islands: islandIds.value }
+    // Only the overflowing child moves; the slide and its clip stay where they are.
+    const layers = new Map(scene.layers)
+    const layer = layers.get(target.id)
+    layers.set(target.id, {
+      x: (layer?.x ?? 0) - scrollX.value,
+      y: layer?.y ?? 0,
+      opacity: layer?.opacity ?? 1
+    })
+    return { ...scene, layers, islands: islandIds.value }
+  }
 }
 /** The editor's state with this canvas's view; its pan and zoom go unused. */
 const getRenderState = (): EditorState => ({ ...store.state, canvasView: view })
@@ -147,6 +173,18 @@ function onPointerDown(event: PointerEvent) {
   if (event.button === 0) store.presentNext()
   else if (event.button === 2) store.presentPrevious()
 }
+
+/** Scrolls the presented frame's overflowing child; without a target the wheel keeps its default. */
+function onWheel(event: WheelEvent) {
+  if (inControl(event)) return
+  const target = scrollTarget.value
+  if (!target) return
+  const scale = placement.value.scale
+  if (!scale) return
+  scrollX.value = clampScroll(scrollX.value + wheelDelta(event) / scale, target.max)
+  store.requestRepaint()
+  event.preventDefault()
+}
 </script>
 
 <template>
@@ -157,7 +195,10 @@ function onPointerDown(event: PointerEvent) {
     role="application"
     :aria-label="counter"
     data-test-id="slides-presentation"
+    :data-scroll-x="scrollX"
+    :data-scroll-max="scrollTarget?.max ?? 0"
     class="fixed inset-0 z-50 bg-black outline-none"
+    @wheel="onWheel"
     @pointerdown="onPointerDown"
     @contextmenu.prevent
   >

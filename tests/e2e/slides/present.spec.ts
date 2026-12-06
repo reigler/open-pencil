@@ -63,6 +63,59 @@ function deleteDesignFrames(ids: string[]) {
   }, ids)
 }
 
+/** A clipped 1440x900 frame holding a 4320x900 row of three 1440-wide frames. */
+function createScrollDesign() {
+  return editor.page.evaluate(() => {
+    const store = window.openPencil?.getStore?.()
+    if (!store) throw new Error('OpenPencil store not initialized')
+    const pageId = store.state.currentPageId
+    const fill = (color: { r: number; g: number; b: number }) => [
+      { type: 'SOLID' as const, color: { ...color, a: 1 }, opacity: 1, visible: true }
+    ]
+    const frame = store.graph.createNode('FRAME', pageId, {
+      name: 'Scroll',
+      x: 0,
+      y: 0,
+      width: 1440,
+      height: 900,
+      clipsContent: true,
+      fills: fill({ r: 0.9, g: 0.9, b: 0.9 })
+    })
+    const row = store.graph.createNode('FRAME', frame.id, {
+      name: 'Row',
+      x: 0,
+      y: 0,
+      width: 4320,
+      height: 900
+    })
+    const pages = [
+      { r: 1, g: 0.78, b: 0.55 },
+      { r: 0.55, g: 0.8, b: 1 },
+      { r: 0.65, g: 0.9, b: 0.65 }
+    ].map(
+      (color, index) =>
+        store.graph.createNode('FRAME', row.id, {
+          name: `Page ${index + 1}`,
+          x: index * 1440,
+          y: 0,
+          width: 1440,
+          height: 900,
+          fills: fill(color)
+        }).id
+    )
+    const second = store.graph.createNode('FRAME', pageId, {
+      name: 'Second',
+      x: 1600,
+      y: 0,
+      width: 720,
+      height: 450,
+      fills: fill({ r: 0.7, g: 0.5, b: 0.9 })
+    }).id
+    store.select([frame.id])
+    return { frame: frame.id, row: row.id, pages, second }
+  })
+}
+
 test('a deck plays its steps and slides from the keyboard, goes back, and ends on Escape', async () => {
   const [first] = await deck.open([3])
   await deck.addAnimatedBox(first)
@@ -222,6 +275,62 @@ test('a design presents the frame holding the selected child', async () => {
   } finally {
     await deck.stopPresenting()
     await deleteDesignFrames([a, b])
+  }
+})
+
+test('a clipped design frame scrolls horizontally and clamps at both edges', async () => {
+  const { frame, second } = await createScrollDesign()
+  try {
+    await deck.select([frame])
+    await editor.page.getByTestId('slides-present').click()
+    const root = editor.page.getByTestId('slides-presentation')
+    await expect(root).toBeVisible()
+    await expect(root).toHaveAttribute('data-scroll-max', '2880')
+    await expect(root).toHaveAttribute('data-scroll-x', '0')
+
+    await editor.page.mouse.move(640, 400)
+    await editor.page.mouse.wheel(0, 400)
+    await expect
+      .poll(async () => Number(await root.getAttribute('data-scroll-x')))
+      .toBeGreaterThan(0)
+    expect((await deck.presentation())?.index).toBe(0)
+
+    await editor.page.mouse.wheel(0, 10000)
+    await expect(root).toHaveAttribute('data-scroll-x', '2880')
+    await editor.page.mouse.wheel(0, -10000)
+    await expect(root).toHaveAttribute('data-scroll-x', '0')
+    await editor.page.keyboard.press('Escape')
+    await expect(root).toBeHidden()
+  } finally {
+    await deck.stopPresenting()
+    await deleteDesignFrames([frame, second])
+  }
+})
+
+test('arrow keys change slides and reset the scroll position', async () => {
+  const { frame, second } = await createScrollDesign()
+  try {
+    await deck.select([frame, second])
+    await editor.page.getByTestId('slides-present').click()
+    const root = editor.page.getByTestId('slides-presentation')
+    await expect(root).toBeVisible()
+    await expect(root).toHaveAttribute('data-scroll-max', '2880')
+
+    await editor.page.mouse.move(640, 400)
+    await editor.page.mouse.wheel(0, 2000)
+    await expect
+      .poll(async () => Number(await root.getAttribute('data-scroll-x')))
+      .toBeGreaterThan(0)
+
+    await editor.page.keyboard.press('ArrowRight')
+    await expect.poll(async () => (await deck.presentation())?.index).toBe(1)
+    await expect(root).toHaveAttribute('data-scroll-x', '0')
+    await expect(root).toHaveAttribute('data-scroll-max', '0')
+    await editor.page.keyboard.press('Escape')
+    await expect(root).toBeHidden()
+  } finally {
+    await deck.stopPresenting()
+    await deleteDesignFrames([frame, second])
   }
 })
 
