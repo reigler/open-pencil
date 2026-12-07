@@ -59,8 +59,7 @@ bun run tauri build
 For a local unsigned build with ad-hoc signing:
 
 ```bash
-APPLE_SIGNING_IDENTITY=- bun run tauri build \
-  -c '{"bundle": {"createUpdaterArtifacts": false}}'
+APPLE_SIGNING_IDENTITY=- bun run tauri build --bundles app -c '{"bundle": {"createUpdaterArtifacts": false}}'
 ```
 
 The app bundle is written under `target/release/bundle/`. The `.app` itself is under `target/release/bundle/macos/`.
