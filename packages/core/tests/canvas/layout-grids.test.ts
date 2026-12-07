@@ -1,9 +1,11 @@
 import { describe, expect, test } from 'bun:test'
 
+import { SceneGraph } from '@open-pencil/scene-graph'
 import type { SceneNode } from '@open-pencil/scene-graph'
 import { createDefaultNode } from '@open-pencil/scene-graph/node-defaults'
 
 import { drawLayoutGrids } from '#core/canvas/layout-grids'
+import { renderNode } from '#core/canvas/scene'
 
 import { createMockCanvas, createMockRenderer, mockCalls } from './effects/helpers'
 import { asCanvas } from './helpers'
@@ -133,5 +135,33 @@ describe('layout grid rendering', () => {
     drawLayoutGrids(r, asCanvas(canvas), node)
 
     expect(mockCalls(canvas.drawRect).length).toBeLessThanOrEqual(20_000)
+  })
+
+  test('hides layout grids while a presentation plays', () => {
+    const graph = new SceneGraph()
+    const frame = graph.createNode('FRAME', graph.getPages()[0].id, {
+      width: 240,
+      height: 160,
+      layoutGrids: [
+        {
+          pattern: 'COLUMNS',
+          visible: true,
+          color: { r: 1, g: 0, b: 0, a: 0.1 },
+          sectionSize: 48,
+          gutterSize: 16,
+          alignment: 'MIN',
+          count: 4,
+          offset: 16
+        }
+      ]
+    })
+
+    const playingCanvas = createMockCanvas()
+    renderNode(createMockRenderer(), asCanvas(playingCanvas), graph, frame.id, { playing: true })
+    expect(mockCalls(playingCanvas.drawRect)).toHaveLength(0)
+
+    const editingCanvas = createMockCanvas()
+    renderNode(createMockRenderer(), asCanvas(editingCanvas), graph, frame.id, { playing: false })
+    expect(mockCalls(editingCanvas.drawRect)).toHaveLength(4)
   })
 })
