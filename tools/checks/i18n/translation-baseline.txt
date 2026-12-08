@@ -939,3 +939,10 @@ pt-br:ai/suggestions.landingPageTitle
 pt-br:ai/suggestions.dashboardTitle
 pt-br:ai/suggestions.wireframesTitle
 pt-br:ai/suggestions.pitchDeckTitle
+de:panels.scrollHorizontal
+es:panels.scrollHorizontal
+es:panels.scrollVertical
+fr:panels.scrollHorizontal
+fr:panels.scrollVertical
+pt-br:panels.scrollHorizontal
+pt-br:panels.scrollVertical

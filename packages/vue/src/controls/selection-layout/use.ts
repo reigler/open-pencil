@@ -1,7 +1,8 @@
 import { computed } from 'vue'
 
 import { panelNumber } from '@open-pencil/core/geometry'
-import type { LayoutMode, NodeType, SceneNode } from '@open-pencil/scene-graph'
+import type { LayoutMode, NodeType, OverflowScroll, SceneNode } from '@open-pencil/scene-graph'
+import { CLIPPING_TYPES } from '@open-pencil/scene-graph/node-defaults'
 
 import { MIXED, useNodeProps, type MixedValue } from '#vue/controls/node-props/use'
 import { useUndoBatch } from '#vue/controls/undo-batch/use'
@@ -83,6 +84,24 @@ export function useSelectionLayout() {
   /** Undefined when nothing selected can clip. */
   const clipsContent = computed(() => shared(containers.value.map((node) => node.clipsContent)))
 
+  /** The selected layers that clip, and so may scroll; a slide among them too. */
+  const scrollFrames = computed(() => nodes.value.filter((node) => CLIPPING_TYPES.has(node.type)))
+  /** Undefined when no selected layer can scroll, MIXED when they differ. */
+  const overflowScroll = computed(() =>
+    shared(scrollFrames.value.map((node) => node.overflowScroll))
+  )
+  /** The setting has no effect unless every selected frame clips its content. */
+  const overflowScrollEnabled = computed(
+    () => scrollFrames.value.length > 0 && scrollFrames.value.every((node) => node.clipsContent)
+  )
+
+  function setOverflowScroll(direction: OverflowScroll) {
+    editor.undo.runBatch('Set overflow scroll', () => {
+      for (const node of scrollFrames.value)
+        editor.updateNodeWithUndo(node.id, { overflowScroll: direction })
+    })
+  }
+
   function setTextResize(mode: TextResizeMode) {
     editor.undo.runBatch('Set text resizing', () => {
       for (const node of texts.value)
@@ -113,12 +132,15 @@ export function useSelectionLayout() {
     textResize,
     layoutMode,
     clipsContent,
+    overflowScroll,
+    overflowScrollEnabled,
     spacingAxis,
     spacing,
     setSpacing,
     flushSpacing: batch.flush,
     setTextResize,
     setLayoutMode,
+    setOverflowScroll,
     toggleClipsContent
   }
 }

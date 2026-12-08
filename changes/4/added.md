@@ -1,0 +1,1 @@
+- A frame or component, including a deck's slide, chooses the axes it scrolls when presented from Auto, None, Horizontal, Vertical, or Both in the Design panel, beside Clip content.

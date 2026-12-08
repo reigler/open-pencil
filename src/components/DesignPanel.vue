@@ -20,6 +20,7 @@ import SpecSection from '@/components/spec/SpecSection.vue'
 import IconButton from '@/components/ui/button/IconButton.vue'
 import Tip from '@/components/ui/overlay/Tip.vue'
 import PanelHeader from '@/components/ui/panel/PanelHeader.vue'
+import PanelSection from '@/components/ui/panel/PanelSection.vue'
 
 import AppearanceSection from './properties/AppearanceSection.vue'
 import BehaviourPanel from './properties/component-properties/behaviour/BehaviourPanel.vue'
@@ -42,6 +43,7 @@ import IconSection from './properties/IconSection.vue'
 import LayerTypeMenu from './properties/LayerTypeMenu.vue'
 import LayoutGridSection from './properties/layout/guides/LayoutGridSection.vue'
 import LayoutSection from './properties/layout/LayoutSection.vue'
+import OverflowScrollControl from './properties/layout/OverflowScrollControl.vue'
 import MaskSection from './properties/MaskSection.vue'
 import PageSection from './properties/PageSection.vue'
 import RetainedPanel from './properties/panel/RetainedPanel.vue'
@@ -247,6 +249,10 @@ const panels = useMessages('panels')
         <!-- A sticky note's size follows its text and its scale; Figma leaves W and H read-only. -->
         <LayoutSection v-if="layerResizes(node)" />
       </template>
+      <!-- A deck's slides do not move or resize, but a clipping slide can scroll its content. -->
+      <PanelSection v-if="node.type === 'SLIDE'" :label="panels.layout">
+        <OverflowScrollControl />
+      </PanelSection>
       <ScaleSection v-if="activeTool === 'SCALE'" />
       <template v-if="freeStyle">
         <AppearanceSection />
