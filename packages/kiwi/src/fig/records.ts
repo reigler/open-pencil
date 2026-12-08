@@ -261,6 +261,7 @@ export interface NodeChange {
   clipsContent?: boolean
   frameMaskDisabled?: boolean
   resizeToFit?: boolean
+  scrollDirection?: 'NONE' | 'HORIZONTAL' | 'VERTICAL' | 'BOTH'
   // Vector
   booleanOperation?: 'UNION' | 'SUBTRACT' | 'INTERSECT' | 'XOR'
   vectorData?: unknown

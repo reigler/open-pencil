@@ -413,6 +413,11 @@ export interface Effect extends FigmaShaderFields {
 
 export type ConstraintType = 'MIN' | 'CENTER' | 'MAX' | 'STRETCH' | 'SCALE'
 export type TextAutoResize = 'NONE' | 'HEIGHT' | 'WIDTH_AND_HEIGHT'
+/**
+ * Which axes a presented frame scrolls its direct children on. `AUTO` keeps the original
+ * presentation behaviour: the direct child reaching furthest right scrolls horizontally.
+ */
+export type OverflowScroll = 'AUTO' | 'NONE' | 'HORIZONTAL' | 'VERTICAL' | 'BOTH'
 
 /** Where a connector end attaches to a layer: a side, the side Figma picks, or a fixed point. */
 export type ConnectorMagnet =
@@ -849,6 +854,7 @@ export interface SceneNode {
   visible: boolean
   locked: boolean
   clipsContent: boolean
+  overflowScroll: OverflowScroll
 
   blendMode: BlendMode
 

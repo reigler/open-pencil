@@ -152,6 +152,7 @@ export function nodeDetails(node: SceneNode): Record<string, unknown> {
     details.blend = node.blendMode.toLowerCase().replace(/_/g, '-')
   }
   if (node.clipsContent) details.overflow = 'hidden'
+  if (node.overflowScroll !== 'AUTO') details.scroll = node.overflowScroll.toLowerCase()
   if (!node.visible) details.visible = false
   if (node.locked) details.locked = true
 

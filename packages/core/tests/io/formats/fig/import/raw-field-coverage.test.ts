@@ -149,4 +149,8 @@ describe('Figma raw field coverage', () => {
   test('keeps unsupported raw field bucket explicit', () => {
     expect(RAW_FIELD_COVERAGE.unsupportedUnknown).toEqual([])
   })
+
+  test('models scroll direction instead of preserving it raw', () => {
+    expect(FIGMA_RAW_NODE_FIELD_KEYS).not.toContain('scrollDirection')
+  })
 })

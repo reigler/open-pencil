@@ -262,3 +262,15 @@ describe('cloneNodeProps coverage guard', () => {
     expect(originalNestedRaw.survives).toBe(true)
   })
 })
+
+describe('cloneNodeProps copies overflow scroll', () => {
+  test('a cloned frame keeps the axes it scrolls on', () => {
+    const graph = new SceneGraph()
+    const frame = graph.createNode('FRAME', pageId(graph), {
+      name: 'Scroller',
+      overflowScroll: 'BOTH'
+    })
+    const clone = expectDefined(graph.cloneTree(frame.id, pageId(graph)), 'clone')
+    expect(getNodeOrThrow(graph, clone.id).overflowScroll).toBe('BOTH')
+  })
+})
