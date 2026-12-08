@@ -59,6 +59,9 @@ const STILL: SlideFrame = { x: 0, y: 0, opacity: 1, dim: 0 }
 /** The layers that present as slides on a design's page: frames and components at its top. */
 const FRAME_TYPES = new Set(['FRAME', 'COMPONENT', 'COMPONENT_SET', 'INSTANCE'])
 
+/** What a selection can resolve to for presenting: the frames, plus a deck's slide. */
+const PRESENTABLE_TYPES = new Set([...FRAME_TYPES, 'SLIDE'])
+
 /**
  * The frames of a design's page that present as slides: those of `ids` at the page's top level,
  * or every one when none is chosen, in reading order: top to bottom, then left to right.
@@ -76,6 +79,33 @@ export function presentedFrames(
   return (picked.length > 0 ? picked : frames)
     .toSorted((a, b) => a.y - b.y || a.x - b.x)
     .map((node) => node.id)
+}
+
+/**
+ * The top-level frames a selection presents: each selected layer's frame on `pageId`, skipping
+ * invisible chains, in selection order and without duplicates. An empty or non-frame selection
+ * gives no frames.
+ */
+export function presentableFrames(
+  graph: SceneGraph,
+  pageId: string,
+  ids: Iterable<string>
+): string[] {
+  const frames: string[] = []
+  const picked = new Set<string>()
+  for (const id of ids) {
+    let node = graph.getNode(id)
+    let visible = true
+    while (node?.parentId && node.parentId !== pageId) {
+      if (!node.visible) visible = false
+      node = graph.getNode(node.parentId)
+    }
+    if (!node || node.parentId !== pageId || !node.visible || !visible) continue
+    if (!PRESENTABLE_TYPES.has(node.type) || picked.has(node.id)) continue
+    picked.add(node.id)
+    frames.push(node.id)
+  }
+  return frames
 }
 
 /**

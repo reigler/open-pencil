@@ -16,11 +16,21 @@ import IconButton from '@/components/ui/button/IconButton.vue'
 import AppDropdownMenuRoot from '@/components/ui/menu/AppDropdownMenuRoot.vue'
 import { menu } from '@/components/ui/menu/menu'
 
-/** Presents a deck from the slide on the stage or the one selected, or from its start. Decks only. */
+/**
+ * Presents a deck from the slide on the stage or the one selected, or from its start. In a design,
+ * presents the frames holding the selected layers, or all top-level frames when nothing is selected.
+ */
 const store = useEditorStore()
-const deck = computed(() => resolveEditorProfile(store.state).filmstrip)
+const profile = computed(() => resolveEditorProfile(store.state))
+const deck = computed(() => profile.value.filmstrip)
+const presentsFrames = computed(() => profile.value.presentFrames)
 const messages = useMessages('slides')
 const menuUI = menu()
+
+/** Presents the selected design frames, or every top-level frame when nothing is selected. */
+function presentDesignFrames() {
+  store.presentFrames(store.state.selectedIds)
+}
 
 /** The slide being worked on: the one on the stage, else the first selected slide. */
 function currentSlide(): string | null {
@@ -73,4 +83,12 @@ function presentWithNotes() {
       </DropdownMenuContent>
     </DropdownMenuPortal>
   </AppDropdownMenuRoot>
+  <IconButton
+    v-else-if="presentsFrames"
+    :label="messages.present"
+    data-test-id="slides-present"
+    @click="presentDesignFrames"
+  >
+    <icon-lucide-presentation class="size-3.5" />
+  </IconButton>
 </template>
