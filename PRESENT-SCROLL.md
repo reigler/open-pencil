@@ -73,13 +73,14 @@ Figma stores prototype overflow on a frame as `NodeChange.scrollDirection` (fiel
 - Import: `NONE`/`HORIZONTAL`/`VERTICAL`/`BOTH` map directly; a frame without the field imports as `Auto`, so existing files keep the merged behaviour.
 - Export: `Auto` writes no field; every other value writes `scrollDirection`. Groups and sections never write it.
 - This mapping is covered by OpenPencil's own encode/decode and round-trip tests.
-- **Live Figma acceptance is unverified.** An acceptance file with one horizontal and one vertical scroll frame is exported to `scratch/handoffs/nested-scroll/figma-acceptance/`; the setting has not yet been confirmed in Figma. Do not claim Figma round-trip verification until the human checks it.
+- **Live Figma acceptance is verified.** Horizontal scrolling works on the corrected nested fixture: a regular outer scroll frame whose direct child is a horizontal auto-layout row of slides. Vertical scrolling works on a regular vertical scroll frame whose content is an auto-layout frame; a freeform stack of rectangles did not scroll in Figma. The fixture is `scratch/handoffs/nested-scroll/figma-acceptance/nested-scroll-corrected.fig`.
 
 ## Tests
 
 ```bash
 bun install
 bun run build:packages
+bun test packages/core/tests/io/formats/fig/roundtrip/overflow-scroll.test.ts
 bun test packages/core/tests/present/scroll.test.ts packages/core/tests/present/nested-scroll.test.ts
 bun run test -- tests/e2e/slides/present.spec.ts tests/e2e/slides/nested-scroll.spec.ts
 bun run typecheck
@@ -134,4 +135,4 @@ Linux was not run for this change; the commands above are documented prerequisit
 - A scroll frame inside an island is not scrolled by the presenter, and an island root takes the wheel.
 - Export scrolling, Design JSX authoring, and HTML authoring are not supported.
 - Touch gestures, prototype connections, triggers, overlays, and smart animate are out of scope.
-- Live Figma acceptance of the written `scrollDirection` field is still unverified.
+- In Figma, vertical scrolling was verified when the website content was an auto-layout frame; the freeform rectangle stack did not scroll.
