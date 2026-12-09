@@ -136,11 +136,13 @@ describe('picking the frame for a wheel gesture', () => {
     ).toEqual({ frameId: outer.id, deltaX: 100, deltaY: 0, x: 100, y: 0 })
   })
 
-  test('a diagonal gesture with positive deltaX leaves a horizontal frame alone', () => {
+  test('a diagonal gesture maps vertical movement to a horizontal frame', () => {
     const { graph, outer } = nestedDesign()
-    expect(
-      resolveScrollStep(graph, outer.id, { x: 50, y: 50 }, { deltaX: 10, deltaY: 100 })
-    ).toBeNull()
+    for (const deltaX of [10, -10]) {
+      expect(resolveScrollStep(graph, outer.id, { x: 50, y: 50 }, { deltaX, deltaY: 100 })).toEqual(
+        { frameId: outer.id, deltaX: 100, deltaY: 0, x: 100, y: 0 }
+      )
+    }
   })
 
   test('a frame scrolling both axes takes both deltas in one gesture', () => {

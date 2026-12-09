@@ -205,8 +205,9 @@ function scrollInput(direction: SceneNode['overflowScroll'], wheel: WheelInput):
   const horizontalDominant = Math.abs(deltaX) > Math.abs(deltaY)
   if (direction === 'HORIZONTAL') {
     if (horizontalDominant) return { x: deltaX, y: 0 }
-    // A wheel's vertical movement scrolls a horizontal frame, as the one-axis presenter did.
-    return deltaX <= 0 && deltaY !== 0 ? { x: deltaY, y: 0 } : null
+    // A wheel's vertical movement scrolls a horizontal frame, as the one-axis presenter did,
+    // whichever way its small horizontal drift points.
+    return deltaY !== 0 ? { x: deltaY, y: 0 } : null
   }
   if (direction === 'VERTICAL') {
     return horizontalDominant || deltaY === 0 ? null : { x: 0, y: deltaY }
