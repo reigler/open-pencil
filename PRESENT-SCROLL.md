@@ -72,8 +72,9 @@ Figma stores prototype overflow on a frame as `NodeChange.scrollDirection` (fiel
 
 - Import: `NONE`/`HORIZONTAL`/`VERTICAL`/`BOTH` map directly; a frame without the field imports as `Auto`, so existing files keep the merged behaviour.
 - Export: `Auto` writes no field; every other value writes `scrollDirection`. Groups and sections never write it.
+- Export writes `scrollBehavior: 'SCROLLS'` on each direct child of a frame with an explicit `HORIZONTAL`, `VERTICAL`, or `BOTH` direction. The outer horizontal path worked in Figma without it, but the nested vertical path did not; the nested case needs the marked direct child.
 - This mapping is covered by OpenPencil's own encode/decode and round-trip tests.
-- **Live Figma acceptance is verified.** Horizontal scrolling works on the corrected nested fixture: a regular outer scroll frame whose direct child is a horizontal auto-layout row of slides. Vertical scrolling works on a regular vertical scroll frame whose content is an auto-layout frame; a freeform stack of rectangles did not scroll in Figma. The fixture is `scratch/handoffs/nested-scroll/figma-acceptance/nested-scroll-corrected.fig`.
+- **Live Figma acceptance is verified** for the outer horizontal path. The nested vertical path works once the direct child is marked `SCROLLS` and the website content is an auto-layout frame. A freeform rectangle stack did not scroll in Figma. The fixture is `scratch/handoffs/nested-scroll/figma-acceptance/nested-scroll-corrected.fig`.
 
 ## Tests
 
@@ -135,4 +136,5 @@ Linux was not run for this change; the commands above are documented prerequisit
 - A scroll frame inside an island is not scrolled by the presenter, and an island root takes the wheel.
 - Export scrolling, Design JSX authoring, and HTML authoring are not supported.
 - Touch gestures, prototype connections, triggers, overlays, and smart animate are out of scope.
-- In Figma, vertical scrolling was verified when the website content was an auto-layout frame; the freeform rectangle stack did not scroll.
+- In Figma, the nested vertical path needs its direct child marked `scrollBehavior: 'SCROLLS'` and auto-layout website content; the freeform rectangle stack did not scroll.
+- The outer horizontal path works without the child field.
