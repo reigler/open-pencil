@@ -1,44 +1,87 @@
-# Presenting design frames with horizontal overflow scrolling
+# Presenting design frames with nested overflow scrolling
 
-OpenPencil can present a design frame without making a deck. When that frame clips its content and a direct child is wider than the frame, the presenter scrolls that child horizontally with the wheel or trackpad. The scroll is continuous, stops at both edges, and is clipped by the frame, so the frame itself does not move.
+OpenPencil can present a design frame without making a deck. A presented frame can scroll its direct children on the axes its Scroll setting names, and a frame nested inside it can scroll on its own axis. The pointer decides which frame receives the wheel gesture.
 
-This is a personal-fork feature. It does not add prototype interactions, vertical scrolling, or an explicit overflow property.
+This is a personal-fork feature. It does not add prototype interactions, triggers, overlays, smart animate, or scrolling in exports.
 
 ## Using it
 
 1. Open a design.
 2. Select a top-level frame, or a layer inside it.
-3. Click Present in the right sidebar header, beside Share and the preview button.
-4. Scroll horizontally with a trackpad, or use a wheel; the larger of the horizontal and vertical deltas is used.
-5. Arrow keys change frames. Clicking the presenter advances it. Escape exits.
+3. In the Design panel, next to Clip content, set Scroll to Auto, None, Horizontal, Vertical, or Both.
+4. Click Present in the right sidebar header, beside Share and the preview button.
+5. Wheel over the frame or a nested frame. The deepest explicit scroll frame under the pointer that accepts the gesture scrolls; move the pointer out to return to the parent.
+
+Clip content must be on for a frame to scroll. The Scroll control is disabled while Clip content is off and keeps its value, so turning clipping back on restores it.
 
 With nothing selected, Present shows all top-level frames. If the selection resolves to no frame, Present does nothing.
 
 ![Presenting a scrolling row](docs/assets/present-scroll.gif)
 
-## Direct-child rule
+![Nested scrolling: a vertical website frame inside a horizontal desktop frame](docs/assets/present-scroll-nested.png)
 
-Only the presented frame's direct children are inspected. The target is the visible direct child with the largest `x + width`; the maximum scroll is that child's right edge minus the frame width. A nested layer that is wider than its parent does not create a scroll target.
+## Scroll setting
 
-Invisible direct children are skipped. A direct child with `x < 0` makes the frame non-scrollable in this version.
+- **Auto** is the default and keeps the original behaviour: the single visible direct child that reaches furthest right scrolls horizontally. Files that do not set the property keep working.
+- **None** never scrolls the frame, even when it clips.
+- **Horizontal** scrolls the frame's direct children horizontally.
+- **Vertical** scrolls the frame's direct children vertically.
+- **Both** scrolls them on both axes.
 
-## Limitations
+Only frames, components, component sets, instances, and slides with Clip content on can scroll. The control is hidden for groups and text, and a setting on one of those has no effect.
 
-- Vertical scrolling is not supported.
-- Nested overflow is not inspected.
-- A negative direct-child `x` returns no scroll target.
-- A live island that is the scrolling row receives the same horizontal offset, so its controls move with the row. The wheel over the island is left to the control through the presenter's `inControl` check. Scrolling must therefore start outside the island; a full-bleed island row has no presenter area from which to start a wheel scroll.
-- The scroll position is slide-relative. Resizing the viewport changes the presentation scale but not the scroll position; the maximum is based on scene geometry, not the viewport.
-- There is no explicit "Overflow scrolling" property. That optional work is deferred to a separate branch and PR.
+## Pointer targeting and axes
+
+The presenter builds the explicit scroll frames under the presented frame and tests the pointer against their drawn bounds, including the current offsets of scrolled ancestors. A frame moved by an outer scroll is tested where it is drawn.
+
+The deepest explicit frame that accepts the gesture gets it:
+
+- **Horizontal** accepts `deltaX`. A vertical-dominant wheel maps `deltaY` to horizontal, whichever way its small `deltaX` points, so a one-axis wheel and a trackpad diagonal both scroll a horizontal frame.
+- **Vertical** accepts `deltaY` and declines a horizontal-only gesture, so that gesture falls through to a horizontal ancestor.
+- **Both** takes both deltas in one gesture.
+
+There is no edge chaining. A frame already at its clamp still takes the gesture and moves by zero, so the event does not bubble to a parent. Move the pointer out of the frame to return to the outer scroll.
+
+The pointer is converted to slide-local coordinates before the hit test: `(clientX - placement.x) / placement.scale`. Wheel deltas are divided by the same scale.
+
+## Auto fallback
+
+The merged Auto rule is used only when the presented frame itself is `Auto`. If the presented frame is `Auto`, a wheel that no explicit nested frame takes scrolls the frame's widest direct child horizontally as before. An explicit frame never inherits the old single-target rule.
+
+A nested explicit frame under an Auto outer still works: a vertical wheel over it stays there, and a horizontal gesture over it falls through to the Auto outer's horizontal target.
+
+## Content and bounds
+
+A scroll frame's content is its direct children. Every visible direct child counts on an explicit axis, not only the widest one. Invisible direct children do not extend the range.
+
+Each axis clamps to `[0, max]`, where `max` is the content extent minus the frame's size. Bounds are absolute positions in the slide, plus the current offsets of scrolled ancestors. Rotated scroll frames are not modeled in this version; the bounds assume unrotated, axis-aligned frames.
+
+The Auto path keeps its original direct-child rule and negative-child behaviour. A direct child with `x < 0` makes an Auto frame non-scrollable.
+
+## Live islands
+
+Live islands are the slide layers that hold controls and run as real DOM over the canvas.
+
+- A scroll frame that is itself an island root is offset as a whole. The island takes the wheel, so scrolling must start outside it; a full-bleed island root has no presenter area from which to start.
+- A scroll frame inside an island is not scrolled by the presenter. Do not assume controls inside a scrolled frame move with the canvas.
+- No Design JSX or HTML authoring prop was added. Exports keep `overflow: hidden` and do not scroll.
+
+## `.fig` mapping
+
+Figma stores prototype overflow on a frame as `NodeChange.scrollDirection` (field 159) with `NONE`, `HORIZONTAL`, `VERTICAL`, and `BOTH`.
+
+- Import: `NONE`/`HORIZONTAL`/`VERTICAL`/`BOTH` map directly; a frame without the field imports as `Auto`, so existing files keep the merged behaviour.
+- Export: `Auto` writes no field; every other value writes `scrollDirection`. Groups and sections never write it.
+- This mapping is covered by OpenPencil's own encode/decode and round-trip tests.
+- **Live Figma acceptance is unverified.** An acceptance file with one horizontal and one vertical scroll frame is exported to `scratch/handoffs/nested-scroll/figma-acceptance/`; the setting has not yet been confirmed in Figma. Do not claim Figma round-trip verification until the human checks it.
 
 ## Tests
 
 ```bash
 bun install
 bun run build:packages
-bun run test:unit:quick
-bun test packages/core/tests/present/scroll.test.ts
-bun run test -- tests/e2e/slides/present.spec.ts
+bun test packages/core/tests/present/scroll.test.ts packages/core/tests/present/nested-scroll.test.ts
+bun run test -- tests/e2e/slides/present.spec.ts tests/e2e/slides/nested-scroll.spec.ts
 bun run typecheck
 bun run lint
 bun run check
@@ -83,3 +126,12 @@ bun run tauri build
 ```
 
 Linux was not run for this change; the commands above are documented prerequisites, not a verification claim.
+
+## Limitations
+
+- No edge chaining: a frame at its clamp keeps the gesture and moves by zero.
+- Rotated scroll frames are not modeled.
+- A scroll frame inside an island is not scrolled by the presenter, and an island root takes the wheel.
+- Export scrolling, Design JSX authoring, and HTML authoring are not supported.
+- Touch gestures, prototype connections, triggers, overlays, and smart animate are out of scope.
+- Live Figma acceptance of the written `scrollDirection` field is still unverified.
