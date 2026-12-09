@@ -262,7 +262,6 @@ export interface NodeChange {
   frameMaskDisabled?: boolean
   resizeToFit?: boolean
   scrollDirection?: 'NONE' | 'HORIZONTAL' | 'VERTICAL' | 'BOTH'
-  scrollBehavior?: 'SCROLLS' | 'FIXED_WHEN_CHILD_OF_SCROLLING_FRAME' | 'STICKY_SCROLLS'
   // Vector
   booleanOperation?: 'UNION' | 'SUBTRACT' | 'INTERSECT' | 'XOR'
   vectorData?: unknown

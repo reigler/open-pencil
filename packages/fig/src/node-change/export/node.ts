@@ -942,22 +942,6 @@ function serializeOverflowScroll(node: SceneNode, nc: KiwiNodeChange): void {
   }
 }
 
-/**
- * A direct child of a frame with an explicit scroll direction scrolls with it. Figma reads the
- * child's Scroll behavior at runtime; writing it keeps a frame that did not come from a Figma
- * prototype from treating its children as fixed.
- */
-function serializeScrollBehavior(
-  context: SceneNodeToKiwiContext,
-  node: SceneNode,
-  nc: KiwiNodeChange
-): void {
-  const parent = node.parentId ? context.graph.getNode(node.parentId) : undefined
-  if (!parent || !CLIPPING_TYPES.has(parent.type) || !parent.clipsContent) return
-  if (parent.overflowScroll === 'AUTO' || parent.overflowScroll === 'NONE') return
-  nc.scrollBehavior = 'SCROLLS'
-}
-
 function applyNodeVisualProps(
   context: SceneNodeToKiwiContext,
   node: SceneNode,
@@ -991,7 +975,6 @@ function applyNodeVisualProps(
 
   if (node.type !== 'VECTOR') nc.frameMaskDisabled = !node.clipsContent
   serializeOverflowScroll(node, nc)
-  serializeScrollBehavior(context, node, nc)
   applySharedStyleProps(context, node, nc)
   if (node.horizontalConstraint !== 'MIN') nc.horizontalConstraint = node.horizontalConstraint
   if (node.verticalConstraint !== 'MIN') nc.verticalConstraint = node.verticalConstraint
