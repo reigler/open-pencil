@@ -15,13 +15,14 @@ beforeAll(async () => {
 
 async function exportFrame(overflowScroll: SceneNode['overflowScroll']) {
   const graph = new SceneGraph()
-  graph.createNode('FRAME', graph.getPages()[0].id, {
+  const frame = graph.createNode('FRAME', graph.getPages()[0].id, {
     name: 'Scroller',
     width: 100,
     height: 100,
     clipsContent: true,
     overflowScroll
   })
+  graph.createNode('RECTANGLE', frame.id, { name: 'Content', width: 100, height: 300 })
   return exportFigFile(graph)
 }
 
@@ -57,6 +58,18 @@ describe('overflow scroll in .fig files', () => {
 
     const imported = await parseFigFile(bytes.buffer as ArrayBuffer)
     expect(importedNode(imported, 'Scroller').overflowScroll).toBe('AUTO')
+  })
+
+  test('a direct child of an explicit scroll frame scrolls with it', async () => {
+    const bytes = await exportFrame('VERTICAL')
+    expect(exportedRecord(bytes, 'Content')?.scrollBehavior).toBe('SCROLLS')
+  })
+
+  test('AUTO and NONE leave the child scroll behavior unset', async () => {
+    for (const direction of ['AUTO', 'NONE'] as const) {
+      const bytes = await exportFrame(direction)
+      expect(exportedRecord(bytes, 'Content')?.scrollBehavior).toBeUndefined()
+    }
   })
 
   test('a changed direction survives a patch save of an opened file', async () => {
