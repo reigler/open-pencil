@@ -79,6 +79,7 @@ import type {
   LayoutCounterAlign,
   ConstraintType,
   TextAutoResize,
+  OverflowScroll,
   TextAlignVertical,
   TextCase,
   ArcData,
@@ -244,6 +245,22 @@ export function mapConstraint(c?: string): ConstraintType {
       return 'SCALE'
     default:
       return 'MIN'
+  }
+}
+
+/**
+ * Which axes a frame scrolls. Figma writes the field only for scrolling frames, so a frame
+ * without one keeps the presentation's original horizontal rule.
+ */
+export function mapScrollDirection(direction?: string): OverflowScroll {
+  switch (direction) {
+    case 'NONE':
+    case 'HORIZONTAL':
+    case 'VERTICAL':
+    case 'BOTH':
+      return direction
+    default:
+      return 'AUTO'
   }
 }
 
@@ -896,6 +913,7 @@ export function nodeChangeToProps(
     libraryLayerId: extractLibraryLayerId(nc),
     pluginRelaunchData: extractPluginRelaunchData(nc),
     clipsContent: nc.frameMaskDisabled === false && nc.resizeToFit !== true,
+    overflowScroll: mapScrollDirection(nc.scrollDirection),
     componentId: extractSymbolId(nc),
     componentPropertyDefinitions: nodeType === 'INSTANCE' ? [] : extractComponentPropertyDefs(nc),
     componentPropertyReferences: extractComponentPropertyRefs(nc),

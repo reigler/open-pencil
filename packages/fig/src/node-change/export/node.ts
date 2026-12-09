@@ -26,6 +26,7 @@ import {
   layoutGridCount,
   layoutGridPattern
 } from '@open-pencil/scene-graph/layout'
+import { CLIPPING_TYPES } from '@open-pencil/scene-graph/node-defaults'
 import { siblingOrderKeys } from '@open-pencil/scene-graph/order-keys'
 import { OPEN_PENCIL_PLUGIN_DATA, withPluginData } from '@open-pencil/scene-graph/plugin-data'
 import type { GUID, Matrix, Vector } from '@open-pencil/scene-graph/primitives'
@@ -931,6 +932,16 @@ function nodeDashPattern(node: SceneNode): number[] {
   return node.strokes[0].dashPattern ?? []
 }
 
+/**
+ * Writes a frame's prototype overflow. Figma keeps it on the frame; `AUTO` is the field's
+ * absence, and a group or section has no scroll setting of its own.
+ */
+function serializeOverflowScroll(node: SceneNode, nc: KiwiNodeChange): void {
+  if (node.overflowScroll !== 'AUTO' && CLIPPING_TYPES.has(node.type)) {
+    nc.scrollDirection = node.overflowScroll
+  }
+}
+
 function applyNodeVisualProps(
   context: SceneNodeToKiwiContext,
   node: SceneNode,
@@ -963,6 +974,7 @@ function applyNodeVisualProps(
   if (node.type === 'TEXT') serializeText(context, node, nc)
 
   if (node.type !== 'VECTOR') nc.frameMaskDisabled = !node.clipsContent
+  serializeOverflowScroll(node, nc)
   applySharedStyleProps(context, node, nc)
   if (node.horizontalConstraint !== 'MIN') nc.horizontalConstraint = node.horizontalConstraint
   if (node.verticalConstraint !== 'MIN') nc.verticalConstraint = node.verticalConstraint

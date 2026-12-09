@@ -9,6 +9,7 @@ import FlexControls from '@/components/properties/layout/flex/FlexControls.vue'
 import GridControls from '@/components/properties/layout/grid/GridControls.vue'
 import LayoutFlowControl from '@/components/properties/layout/LayoutFlowControl.vue'
 import LayoutWrapToggle from '@/components/properties/layout/LayoutWrapToggle.vue'
+import OverflowScrollControl from '@/components/properties/layout/OverflowScrollControl.vue'
 import PaddingControls from '@/components/properties/layout/padding/PaddingControls.vue'
 import SizeControls from '@/components/properties/layout/size/SizeControls.vue'
 import TextResizingControl from '@/components/properties/layout/TextResizingControl.vue'
@@ -57,6 +58,9 @@ const panels = useMessages('panels')
         <ClipContentControl
           v-if="LAYOUT_CONTAINER_TYPES.has(ctx.node.type) && ctx.node.layoutMode === 'NONE'"
         />
+        <OverflowScrollControl
+          v-if="LAYOUT_CONTAINER_TYPES.has(ctx.node.type) && ctx.node.layoutMode === 'NONE'"
+        />
 
         <template
           v-if="LAYOUT_CONTAINER_TYPES.has(ctx.node.type) && ctx.node.layoutMode !== 'NONE'"
@@ -66,6 +70,7 @@ const panels = useMessages('panels')
             <GridControls />
             <PaddingControls />
             <ClipContentControl />
+            <OverflowScrollControl />
           </template>
         </template>
       </PanelSection>

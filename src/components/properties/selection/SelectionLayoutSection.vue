@@ -7,6 +7,7 @@ import { PositionControlsRoot } from '@open-pencil/vue/primitives/PositionContro
 import NumberField from '@/components/inputs/NumberField.vue'
 import ClipContentControl from '@/components/properties/layout/ClipContentControl.vue'
 import LayoutFlowControl from '@/components/properties/layout/LayoutFlowControl.vue'
+import OverflowScrollControl from '@/components/properties/layout/OverflowScrollControl.vue'
 import TextResizingControl from '@/components/properties/layout/TextResizingControl.vue'
 import IconButton from '@/components/ui/button/IconButton.vue'
 import Tip from '@/components/ui/overlay/Tip.vue'
@@ -94,5 +95,6 @@ const panels = useMessages('panels')
     </template>
 
     <ClipContentControl v-if="layout.clipsContent.value !== undefined" />
+    <OverflowScrollControl />
   </PanelSection>
 </template>

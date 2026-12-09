@@ -192,6 +192,7 @@ export function createDefaultNode(
     visible: true,
     locked: false,
     clipsContent: false,
+    overflowScroll: 'AUTO',
     text: '',
     fontSize: 14,
     fontFamily: DEFAULT_FONT_FAMILY,

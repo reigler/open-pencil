@@ -87,6 +87,7 @@ export function getSelectedNode(page: Page) {
       independentStrokeWeights: n.independentStrokeWeights,
       flipX: n.flipX,
       clipsContent: n.clipsContent,
+      overflowScroll: n.overflowScroll,
       fills: n.fills,
       strokes: n.strokes,
       fontSize: n.fontSize,

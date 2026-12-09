@@ -1,0 +1,1 @@
+- A presented frame scrolls its nested frames on the axes they choose: the deepest frame under the pointer takes the gesture, a horizontal gesture over a vertical frame falls through to its parent, and Auto keeps the original horizontal rule.

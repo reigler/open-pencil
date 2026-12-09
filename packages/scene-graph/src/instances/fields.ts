@@ -73,6 +73,7 @@ export const INSTANCE_SYNC_PROPS: (keyof SceneNode)[] = difference(
     'itemReverseZIndex',
     'gridPosition',
     'clipsContent',
+    'overflowScroll',
     'layoutGrids',
     // An ellipse's arc and a polygon's or star's points are the instance's to change (desktop 126).
     'arcData',

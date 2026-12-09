@@ -40,6 +40,11 @@ describe('createDefaultNode', () => {
     }
   })
 
+  test('a layer scrolls on no axis until told to', () => {
+    expect(createDefaultNode(() => 'frame', 'FRAME').overflowScroll).toBe('AUTO')
+    expect(createDefaultNode(() => 'text', 'TEXT').overflowScroll).toBe('AUTO')
+  })
+
   test('text paints are independent and type defaults survive alternating kinds', () => {
     const first = createDefaultNode(() => 'first', 'TEXT')
     const line = createDefaultNode(() => 'line', 'LINE')

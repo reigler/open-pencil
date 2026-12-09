@@ -65,6 +65,7 @@ export function createLayerTypeActions(ctx: EditorContext) {
       independentCorners: false,
       layoutMode: 'NONE',
       clipsContent: false,
+      overflowScroll: 'AUTO',
       layoutGrids: [],
       fillStyleId: null,
       strokeStyleId: null,
@@ -93,6 +94,7 @@ export function createLayerTypeActions(ctx: EditorContext) {
       effects: [],
       effectStyleId: null,
       clipsContent: false,
+      overflowScroll: 'AUTO',
       layoutMode: 'NONE',
       strokeWeight: 1,
       strokes: node.strokes.map((stroke) => ({ ...stroke, weight: 1 }))

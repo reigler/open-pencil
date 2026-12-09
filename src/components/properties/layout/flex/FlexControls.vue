@@ -9,6 +9,7 @@ import AppSelect from '@/components/ui/select/AppSelect.vue'
 
 import LayoutAlignmentControl from '../alignment/LayoutAlignmentControl.vue'
 import ClipContentControl from '../ClipContentControl.vue'
+import OverflowScrollControl from '../OverflowScrollControl.vue'
 import PaddingControls from '../padding/PaddingControls.vue'
 import FlexGapField from './FlexGapField.vue'
 
@@ -65,4 +66,5 @@ const alignmentCells = computed(() => {
   </div>
   <PaddingControls />
   <ClipContentControl />
+  <OverflowScrollControl />
 </template>
