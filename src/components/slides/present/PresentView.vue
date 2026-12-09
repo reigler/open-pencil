@@ -4,7 +4,14 @@ import { noop } from 'es-toolkit/function'
 import { computed, onDeactivated, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 
 import { slideIslandRoots, type CanvasView, type EditorState } from '@open-pencil/core'
-import { clampScroll, placeSlide, resolveScrollTarget, wheelDelta } from '@open-pencil/core/present'
+import {
+  clampScroll,
+  placeSlide,
+  resolveScrollStep,
+  resolveScrollTarget,
+  wheelDelta
+} from '@open-pencil/core/present'
+import type { Vector } from '@open-pencil/scene-graph/primitives'
 import { SlideIslands } from '@open-pencil/vue/canvas'
 import { useCanvas } from '@open-pencil/vue/canvas/surface'
 import { useMessages } from '@open-pencil/vue/i18n'
@@ -27,15 +34,27 @@ const { width, height } = useElementSize(root)
 
 /** How far the presented frame's overflowing direct child is scrolled to the left. */
 const scrollX = ref(0)
-const scrollTarget = computed(() => {
+/**
+ * How far each explicit scroll frame's content is scrolled. The AUTO path's single horizontal
+ * position stays in `scrollX`; both are merged into the layers the presentation draws.
+ */
+const scrollState = ref<Map<string, Vector>>(new Map())
+const slideId = computed(() => {
   const current = status.value
-  const slideId = current?.slideIds[current.index]
-  return slideId ? resolveScrollTarget(store.graph, slideId) : null
+  return current?.slideIds[current.index]
+})
+/** The AUTO path only applies to a presented frame that did not choose an explicit axis. */
+const scrollTarget = computed(() => {
+  const id = slideId.value
+  return id && store.graph.getNode(id)?.overflowScroll === 'AUTO'
+    ? resolveScrollTarget(store.graph, id)
+    : null
 })
 
-// A new slide or presentation starts at its left edge, and stopping clears the position too.
+// A new slide or presentation starts at its left edge, and stopping clears the positions too.
 watch([() => status.value?.id, () => status.value?.index, () => status.value?.slideIds], () => {
   scrollX.value = 0
+  scrollState.value = new Map()
 })
 
 /**
@@ -58,42 +77,62 @@ const faded = computed(() => {
  */
 const islands = computed(() => {
   const current = status.value
-  const slideId = current?.slideIds[current.index]
-  if (!current || current.moving || !slideId) return []
+  const id = slideId.value
+  if (!current || current.moving || !id) return []
   const off = faded.value
   const target = scrollTarget.value
-  return slideIslandRoots(store.graph, slideId).flatMap((id) => {
-    const node = store.graph.getNode(id)
-    if (!node || off.has(id)) return []
-    // Island roots are the slide's direct children, so the only one inside the target is the
-    // target itself; its whole layer moves with the scrolled row, controls included.
-    const x = node.x - (target?.id === id ? scrollX.value : 0)
-    return [{ id, x, y: node.y }]
+  return slideIslandRoots(store.graph, id).flatMap((rootId) => {
+    const node = store.graph.getNode(rootId)
+    if (!node || off.has(rootId)) return []
+    // Island roots are the slide's direct children: the AUTO target's whole layer moves with the
+    // scrolled row, and a scroll frame that is itself an island root moves its whole island. A
+    // scroll frame inside an island is left to that island's DOM, which does not scroll it.
+    const auto = target?.id === rootId ? scrollX.value : 0
+    const moved = scrollState.value.get(rootId) ?? { x: 0, y: 0 }
+    return [{ id: rootId, x: node.x - auto - moved.x, y: node.y - moved.y }]
   })
 })
 const islandIds = computed(() => new Set(islands.value.map((island) => island.id)))
 const placement = computed(() => {
-  const current = status.value
-  const slide = current && store.graph.getNode(current.slideIds[current.index] ?? '')
+  const slide = slideId.value ? store.graph.getNode(slideId.value) : undefined
   return slide
     ? placeSlide(slide.width, slide.height, width.value, height.value)
     : { x: 0, y: 0, scale: 1 }
 })
 
+/** The explicit offsets, for the nested scroll tests to read. */
+const scrollStateJSON = computed(() => JSON.stringify(Object.fromEntries(scrollState.value)))
+
 const view: CanvasView = {
   id: 'present',
   scene: () => {
     const scene = store.presentationScene()
-    const target = scrollTarget.value
-    if (!target) return { ...scene, islands: islandIds.value }
-    // Only the overflowing child moves; the slide and its clip stay where they are.
     const layers = new Map(scene.layers)
-    const layer = layers.get(target.id)
-    layers.set(target.id, {
-      x: (layer?.x ?? 0) - scrollX.value,
-      y: layer?.y ?? 0,
-      opacity: layer?.opacity ?? 1
-    })
+
+    // Only the overflowing child moves; the slide and its clip stay where they are.
+    const target = scrollTarget.value
+    if (target) {
+      const layer = layers.get(target.id)
+      layers.set(target.id, {
+        x: (layer?.x ?? 0) - scrollX.value,
+        y: layer?.y ?? 0,
+        opacity: layer?.opacity ?? 1
+      })
+    }
+
+    // Every explicit scroll frame moves its direct children, keeping what a build animates.
+    for (const [frameId, offset] of scrollState.value) {
+      if (offset.x === 0 && offset.y === 0) continue
+      for (const child of store.graph.getChildren(frameId)) {
+        const layer = layers.get(child.id)
+        layers.set(child.id, {
+          x: (layer?.x ?? 0) - offset.x,
+          y: (layer?.y ?? 0) - offset.y,
+          opacity: layer?.opacity ?? 1
+        })
+      }
+    }
+
     return { ...scene, layers, islands: islandIds.value }
   }
 }
@@ -179,13 +218,42 @@ function onPointerDown(event: PointerEvent) {
   else if (event.button === 2) store.presentPrevious()
 }
 
-/** Scrolls the presented frame's overflowing child; without a target the wheel keeps its default. */
+/**
+ * Scrolls the explicit frame under the pointer, or the AUTO path's overflowing child when no
+ * explicit frame takes the gesture. A step with zero movement still takes it, so an edge does not
+ * hand the gesture to a parent. Without either, the wheel keeps its default.
+ */
 function onWheel(event: WheelEvent) {
   if (inControl(event)) return
+  const scale = placement.value.scale
+  const id = slideId.value
+  const bounds = root.value?.getBoundingClientRect()
+  if (!scale || !id || !bounds) return
+
+  const place = placement.value
+  const point = {
+    x: (event.clientX - bounds.left - place.x) / scale,
+    y: (event.clientY - bounds.top - place.y) / scale
+  }
+  const step = resolveScrollStep(
+    store.graph,
+    id,
+    point,
+    { deltaX: event.deltaX / scale, deltaY: event.deltaY / scale },
+    scrollState.value
+  )
+
+  if (step) {
+    const state = new Map(scrollState.value)
+    state.set(step.frameId, { x: step.x, y: step.y })
+    scrollState.value = state
+    store.requestRepaint()
+    event.preventDefault()
+    return
+  }
+
   const target = scrollTarget.value
   if (!target) return
-  const scale = placement.value.scale
-  if (!scale) return
   scrollX.value = clampScroll(scrollX.value + wheelDelta(event) / scale, target.max)
   store.requestRepaint()
   event.preventDefault()
@@ -202,6 +270,7 @@ function onWheel(event: WheelEvent) {
     data-test-id="slides-presentation"
     :data-scroll-x="scrollX"
     :data-scroll-max="scrollTarget?.max ?? 0"
+    :data-scroll-state="scrollStateJSON"
     class="fixed inset-0 z-50 bg-black outline-none"
     @wheel="onWheel"
     @pointerdown="onPointerDown"
